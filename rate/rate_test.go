@@ -134,6 +134,45 @@ func TestLimiterJumpBackwards(t *testing.T) {
 	})
 }
 
+func TestAllowNNegative(t *testing.T) {
+	run(t, NewLimiter(10, 3), []allow{
+		{t0, 3, 3, true},
+		{t0, 0, 1, false},
+		{t0, 0, -1, true},
+		{t0, 1, -1, true},
+		{t0, 2, 2, true},
+		{t0, 0, -5, true},
+		{t0, 3, 4, false},
+		{t0, 3, 3, true},
+	})
+}
+
+func TestReserveNNegative(t *testing.T) {
+	lim := NewLimiter(10, 3)
+	runReserve(t, lim, request{t0, 3, t0, true})
+	runReserve(t, lim, request{t0, -2, t0, true})
+	if got := lim.TokensAt(t0); got != 2 {
+		t.Errorf("lim.TokensAt(t0) = %v want 2", got)
+	}
+	runReserve(t, lim, request{t0, -10, t0, true})
+	if got := lim.TokensAt(t0); got != 3 {
+		t.Errorf("lim.TokensAt(t0) = %v want 3", got)
+	}
+}
+
+func TestWaitNNegative(t *testing.T) {
+	lim := NewLimiter(0.001, 1)
+	if !lim.AllowN(t0, 1) {
+		t.Fatal("lim.AllowN(t0, 1) = false want true")
+	}
+	if err := lim.WaitN(context.Background(), -1); err != nil {
+		t.Errorf("lim.WaitN(ctx, -1) = %v want nil", err)
+	}
+	if got := lim.Tokens(); got < 1 {
+		t.Errorf("lim.Tokens() = %v want 1", got)
+	}
+}
+
 // Ensure that tokensFromDuration doesn't produce
 // rounding errors by truncating nanoseconds.
 // See golang.org/issues/34861.
