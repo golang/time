@@ -113,6 +113,10 @@ func (lim *Limiter) Allow() bool {
 // AllowN reports whether n events may happen at time t.
 // Use this method if you intend to drop / skip events that exceed the rate limit.
 // Otherwise use Reserve or Wait.
+//
+// A negative n always reports true and returns -n tokens to the limiter,
+// up to the Limiter's burst size. Goroutines already blocked in Wait are
+// not woken by the returned tokens.
 func (lim *Limiter) AllowN(t time.Time, n int) bool {
 	return lim.reserveN(t, n, 0).ok
 }
@@ -211,6 +215,8 @@ func (lim *Limiter) Reserve() *Reservation {
 // ReserveN returns a Reservation that indicates how long the caller must wait before n events happen.
 // The Limiter takes this Reservation into account when allowing future events.
 // The returned Reservation’s OK() method returns false if n exceeds the Limiter's burst size.
+// A negative n returns -n tokens to the limiter, as described in AllowN, and
+// the returned Reservation has a zero delay.
 // Usage example:
 //
 //	r := lim.ReserveN(time.Now(), 1)
@@ -238,6 +244,8 @@ func (lim *Limiter) Wait(ctx context.Context) (err error) {
 // It returns an error if n exceeds the Limiter's burst size, the Context is
 // canceled, or the expected wait time exceeds the Context's Deadline.
 // The burst limit is ignored if the rate limit is Inf.
+// A negative n returns -n tokens to the limiter, as described in AllowN,
+// and WaitN returns immediately.
 func (lim *Limiter) WaitN(ctx context.Context, n int) (err error) {
 	// The test code calls lim.wait with a fake timer generator.
 	// This is the real timer generator.
